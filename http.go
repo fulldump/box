@@ -128,8 +128,8 @@ func Box2Http(b *B) http.Handler {
 				}
 
 				objects := map[reflect.Type]interface{}{}
-				objects[reflect.TypeOf(ctx).Elem()] = ctx
-				objects[reflect.TypeOf(w).Elem()] = c.Response
+				objects[indirectType(reflect.TypeOf(ctx))] = ctx
+				objects[indirectType(reflect.TypeOf(w))] = c.Response
 				objects[reflect.TypeOf(r)] = r
 
 				bodies := []interface{}{}
@@ -144,9 +144,9 @@ func Box2Http(b *B) http.Handler {
 						ctx_type := reflect.TypeOf(ctx)
 						w_type := reflect.TypeOf(w)
 						if ctx_type.Implements(argument) {
-							argument = ctx_type.Elem()
+							argument = indirectType(ctx_type)
 						} else if w_type.Implements(argument) {
-							argument = w_type.Elem()
+							argument = indirectType(w_type)
 						}
 					}
 
@@ -238,4 +238,15 @@ func splitAction(url string) (locator, action string) {
 		locator = url
 	}
 	return
+}
+
+// indirectType returns the element type of pointer types and t itself
+// otherwise. Injected objects are not always pointers: since Go 1.27 the
+// HTTP/2 server passes a non-pointer http.ResponseWriter, and calling Elem()
+// on it panics.
+func indirectType(t reflect.Type) reflect.Type {
+	if t.Kind() == reflect.Pointer {
+		return t.Elem()
+	}
+	return t
 }
